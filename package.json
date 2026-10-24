@@ -1,0 +1,37 @@
+{
+  "name": "society-in-crisis-server",
+  "version": "1.0.0",
+  "description": "Integrated Server with GPT + IPFS + REST API",
+  "main": "app/server.js",
+  "scripts": {
+    "start": "node app/server.js",
+    "dev": "nodemon app/server.js",
+    "ipfs": "node app/ipfs-system.js",
+    "doc-gen": "node app/doc-generator.js",
+    "markdown": "python app/generat_MD.py",
+    "docs": "python app/updat_peper.py",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [
+    "gpt",
+    "ipfs",
+    "api",
+    "server",
+    "crisis-management"
+  ],
+  "author": "Society in Crisis",
+  "license": "MIT",
+  "dependencies": {
+    "better-sqlite3": "^13.0.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "openai": "^4.24.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.2"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

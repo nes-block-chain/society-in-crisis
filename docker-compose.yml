@@ -1,0 +1,176 @@
+version: '3.8'
+
+services:
+  # Society in Crisis Portal Server
+  society-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - IPFS_API_URL=http://ipfs-mcp:3001
+      - GITHUB_MCP_URL=http://github-mcp:3002
+      - OLLAMA_URL=http://ollama:11434
+    volumes:
+      - ./db:/app/db
+      - ./board-crisis:/app/board-crisis
+    depends_on:
+      - ipfs-mcp
+      - github-mcp
+      - ollama
+    networks:
+      - mcp-network
+    restart: unless-stopped
+
+  # IPFS MCP Server
+  ipfs-mcp:
+    build:
+      context: ../ipfs-mcp
+      dockerfile: Dockerfile
+    ports:
+      - "3001:3001"
+    environment:
+      - NODE_ENV=production
+      - PORT=3001
+    volumes:
+      - ipfs-data:/ipfs-data
+    networks:
+      - mcp-network
+    restart: unless-stopped
+
+  # GitHub MCP Server
+  github-mcp:
+    build:
+      context: ../github-mcp-server
+      dockerfile: Dockerfile
+    ports:
+      - "3002:3002"
+    environment:
+      - NODE_ENV=production
+      - PORT=3002
+      - GITHUB_TOKEN=${GITHUB_TOKEN}
+    networks:
+      - mcp-network
+    restart: unless-stopped
+
+  # Ollama LLM Server
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+    networks:
+      - mcp-network
+    environment:
+      - OLLAMA_HOST=0.0.0.0:11434
+    restart: unless-stopped
+
+  # IPFS Core Node
+  ipfs:
+    image: ipfs/go-ipfs:latest
+    ports:
+      - "4001:4001"
+      - "4001:4001/udp"
+      - "5001:5001"
+      - "8080:8080"
+    volumes:
+      - ipfs-storage:/data/ipfs
+    networks:
+      - mcp-network
+    environment:
+      - IPFS_PROFILE=server
+    restart: unless-stopped
+
+  # Service Worker Gateway
+  service-worker-gateway:
+    build:
+      context: ../service-worker-gateway
+      dockerfile: Dockerfile
+    ports:
+      - "9090:9090"
+    environment:
+      - NODE_ENV=production
+      - PORT=9090
+      - IPFS_API_URL=http://ipfs:5001
+    depends_on:
+      - ipfs
+    networks:
+      - mcp-network
+    restart: unless-stopped
+
+  # Someguy CLI Tool
+  someguy:
+    build:
+      context: ../someguy
+      dockerfile: Dockerfile
+    environment:
+      - IPFS_API_URL=http://ipfs:5001
+    depends_on:
+      - ipfs
+    networks:
+      - mcp-network
+    restart: unless-stopped
+
+  # Bacalhau Compute Engine
+  bacalhau:
+    build:
+      context: ../bacalhau
+      dockerfile: Dockerfile
+    ports:
+      - "1234:1234"
+    environment:
+      - NODE_ENV=production
+      - PORT=1234
+      - IPFS_MULTIADDR=/dns/ipfs/tcp/5001
+      - BACALHAU_NODE_NETWORK=private
+    volumes:
+      - bacalhau-data:/root/.bacalhau
+    depends_on:
+      - ipfs
+    networks:
+      - mcp-network
+    restart: unless-stopped
+
+  # PostgreSQL (Optional - Future use)
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_USER=crisis
+      - POSTGRES_PASSWORD=crisis_password
+      - POSTGRES_DB=society_crisis
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - mcp-network
+    restart: unless-stopped
+    profiles:
+      - with-postgres
+
+  # Redis Cache (Optional - Future use)
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - mcp-network
+    restart: unless-stopped
+    profiles:
+      - with-cache
+
+networks:
+  mcp-network:
+    driver: bridge
+
+volumes:
+  ipfs-data:
+  ipfs-storage:
+  bacalhau-data:
+  ollama-data:
+  postgres-data:
+  redis-data:
